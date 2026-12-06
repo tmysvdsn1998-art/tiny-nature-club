@@ -125,10 +125,17 @@ function useStore() {
         .getConfig()
         .then((c) => {
           if (stop) return
+          retries = 0
           setServer(c)
           if (c.classifier === 'loading') window.setTimeout(poll, 4000) // model warming up
         })
-        .catch(() => !stop && setServer(null))
+        .catch(() => {
+          if (stop) return
+          setServer(null)
+          // The hosted backend sleeps when idle and takes up to a minute to wake, so keep asking.
+          window.setTimeout(poll, Math.min(30_000, 3000 * 2 ** retries++))
+        })
+    let retries = 0
     poll()
     return () => {
       stop = true

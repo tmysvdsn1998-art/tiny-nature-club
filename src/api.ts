@@ -68,7 +68,7 @@ export interface ServerConfig {
   classifier: 'ready' | 'loading' | 'off' | 'unavailable'
   classifier_model: string | null
 }
-export const getConfig = () => call<ServerConfig>('/api/config', { timeout: 2500 })
+export const getConfig = () => call<ServerConfig>('/api/config', { timeout: 10000 })
 
 // ---------- Auth and progress ----------
 interface AuthOut {
@@ -113,7 +113,7 @@ export interface NearbyOut {
   radius_m: number
 }
 export const nearby = (lat: number, lng: number, maxM: number, maxMin: number) =>
-  call<NearbyOut>(`/api/places/nearby?lat=${lat}&lng=${lng}&max_m=${maxM}&max_min=${maxMin}`, { timeout: 10000 })
+  call<NearbyOut>(`/api/places/nearby?lat=${lat}&lng=${lng}&max_m=${maxM}&max_min=${maxMin}`, { timeout: 45000 })
 
 export const staticMapUrl = (lat: number, lng: number, zoom: number, w: number, h: number) =>
   apiUrl(`/api/maps/static?lat=${lat.toFixed(6)}&lng=${lng.toFixed(6)}&zoom=${zoom}&w=${w}&h=${h}`)
