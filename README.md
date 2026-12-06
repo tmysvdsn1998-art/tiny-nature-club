@@ -39,7 +39,7 @@ Requires [uv](https://docs.astral.sh/uv/).
 cd backend
 cp -n .env.example .env       # -n: never overwrites an existing .env. Add GOOGLE_MAPS_API_KEY here for real places and maps
 uv sync --extra ml            # --extra ml installs PyTorch and MobileCLIP2 for the photo check
-uv run uvicorn app.main:app --reload --port 8010
+uv run uvicorn app.main:app --reload --reload-dir app --port 8010
 ```
 
 Then run `npm run dev` in another terminal. Vite forwards `/api` to port 8010 (not 8000, to avoid clashing with other local servers). The photo-check model downloads on first start (about 300 MB) and takes around 10 seconds to load. Until then the app shows the demo answer.

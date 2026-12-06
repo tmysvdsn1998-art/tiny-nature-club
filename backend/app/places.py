@@ -131,8 +131,11 @@ async def google_places(lat: float, lng: float, radius: float) -> list[Place]:
         "X-Goog-Api-Key": settings.GOOGLE_MAPS_API_KEY,
         "X-Goog-FieldMask": "places.id,places.displayName,places.location,places.primaryType,places.types",
     }
-    async with httpx.AsyncClient(timeout=10) as client:
-        r = await client.post("https://places.googleapis.com/v1/places:searchNearby", json=body, headers=headers)
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            r = await client.post("https://places.googleapis.com/v1/places:searchNearby", json=body, headers=headers)
+    except httpx.HTTPError as e:
+        raise HTTPException(502, f"Places API unreachable: {type(e).__name__}")
     if r.status_code != 200:
         raise HTTPException(502, f"Places API error {r.status_code}: {r.text[:200]}")
     out = []
@@ -185,8 +188,11 @@ async def static_map(
         ("format", "png"),
         ("key", settings.GOOGLE_MAPS_API_KEY),
     ] + [("style", s) for s in MAP_STYLE]
-    async with httpx.AsyncClient(timeout=10) as client:
-        r = await client.get("https://maps.googleapis.com/maps/api/staticmap", params=params)
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            r = await client.get("https://maps.googleapis.com/maps/api/staticmap", params=params)
+    except httpx.HTTPError as e:
+        raise HTTPException(502, f"Maps Static API unreachable: {type(e).__name__}")
     if r.status_code != 200 or not r.headers.get("content-type", "").startswith("image/"):
         raise HTTPException(502, f"Maps Static API error {r.status_code}")
     return Response(r.content, media_type=r.headers["content-type"], headers={"Cache-Control": "private, max-age=3600"})

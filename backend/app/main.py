@@ -1,4 +1,4 @@
-"""Tiny Nature Club API. Run: uv run uvicorn app.main:app --reload --port 8010 (the app expects 8010)"""
+"""Tiny Nature Club API. Run: uv run uvicorn app.main:app --reload --reload-dir app --port 8010 (the app expects 8010)"""
 import logging
 from contextlib import asynccontextmanager
 
@@ -13,6 +13,9 @@ from .places import router as places_router
 from .progress import router as progress_router
 
 logging.basicConfig(level=logging.INFO)
+# httpx logs every request URL at INFO, and the Static Maps URL carries the API key.
+for _name in ("httpx", "httpx2", "httpcore"):
+    logging.getLogger(_name).setLevel(logging.WARNING)
 
 
 @asynccontextmanager
