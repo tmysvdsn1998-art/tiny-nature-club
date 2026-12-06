@@ -19,6 +19,9 @@ MAX_PROGRESS_BYTES = 2 * 1024 * 1024
 
 class ProgressIn(BaseModel):
     data: dict[str, Any]
+    # The updated_at this device last saw. If the server copy is newer, the save is refused (409)
+    # so one device can't silently overwrite memories saved from another.
+    base_updated_at: str | None = None
 
 
 class ProgressOut(BaseModel):
@@ -38,7 +41,10 @@ def put_progress(body: ProgressIn, user: CurrentUser, session: DB):
 
     if len(json.dumps(body.data)) > MAX_PROGRESS_BYTES:
         raise HTTPException(413, "Progress is too large. Upload photos with /api/photos instead of embedding them.")
-    row = session.get(Progress, user.id) or Progress(user_id=user.id)
+    row = session.get(Progress, user.id)
+    if row and body.base_updated_at is not None and body.base_updated_at != row.updated_at.isoformat():
+        raise HTTPException(409, "Progress changed on another device. Load the latest copy first.")
+    row = row or Progress(user_id=user.id)
     row.data = body.data
     row.updated_at = utcnow()
     # Mirror the headline stats onto the user row.
@@ -84,9 +90,10 @@ async def upload_photo(file: UploadFile, user: CurrentUser, session: DB):
 
 
 @router.get("/photos/{photo_id}")
-def get_photo(photo_id: str, session: DB):
-    # Photo ids are unguessable; friends see them through shared posts.
+def get_photo(photo_id: str, user: CurrentUser, session: DB):
+    # Only the owner can load a photo. (Friends are not on the server yet; when they are,
+    # check the post's audience here.) A wrong owner gets 404 so ids can't be probed.
     row = session.get(Photo, photo_id)
-    if not row:
+    if not row or row.user_id != user.id:
         raise HTTPException(404, "Photo not found")
     return FileResponse(settings.UPLOAD_DIR / row.filename, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})

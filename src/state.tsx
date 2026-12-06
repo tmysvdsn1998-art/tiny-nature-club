@@ -151,10 +151,23 @@ function useStore() {
   }, [])
   const stateRef = useRef(state)
   stateRef.current = state
+  // The server copy's updated_at as this device last saw it, and whether we've loaded it yet.
+  // Never save before loading: an old copy on this device must not overwrite newer memories.
+  const serverAt = useRef<string | null>(null)
+  const pulled = useRef(false)
   useEffect(() => {
     if (!account) return
     const t = window.setTimeout(async () => {
       try {
+        if (!pulled.current) {
+          const saved = await api.getProgress(account.token)
+          pulled.current = true
+          serverAt.current = saved.updated_at
+          if (saved.data && (saved.data as State).version === 1) {
+            setState(saved.data as State) // the server copy wins; the state change schedules the next sync
+            return
+          }
+        }
         // Upload any photos still embedded in the state, so the saved copy stays small.
         const embedded = stateRef.current.posts.filter((p) => p.userId === 'me' && p.photo.startsWith('data:'))
         if (embedded.length) {
@@ -163,10 +176,16 @@ function useStore() {
           setState((s) => ({ ...s, posts: s.posts.map((p) => (urls[p.id] ? { ...p, photo: urls[p.id] } : p)) }))
           return // the state change schedules the next sync
         }
-        await api.putProgress(account.token, stateRef.current)
+        const r = await api.putProgress(account.token, stateRef.current, serverAt.current)
+        serverAt.current = r.updated_at
         setSyncedAt(Date.now())
       } catch (e) {
-        if (e instanceof api.ApiError && e.status === 401) {
+        if (e instanceof api.ApiError && e.status === 409) {
+          // Another device saved since we last loaded: take its copy rather than overwrite it.
+          pulled.current = false
+          toast('Loaded newer progress from your other device.')
+          setState((s) => ({ ...s })) // schedules a sync, which loads first
+        } else if (e instanceof api.ApiError && e.status === 401) {
           setAccount(null)
           toast('Signed out. Please log in again to keep saving.')
         }
@@ -238,7 +257,8 @@ function useStore() {
               startedAt: now,
               expiresAt: now + QUEST_MS,
               status: 'active',
-              origin,
+              // Only an approximate start point (about 100 m) is kept, since progress syncs to the server.
+              origin: { lat: Math.round(origin.lat * 1000) / 1000, lng: Math.round(origin.lng * 1000) / 1000 },
               destination: spot.destination,
             },
           }
@@ -344,6 +364,8 @@ function useStore() {
       },
       async signUp(username: string, password: string, displayName?: string) {
         const a = await api.signup(username, password, displayName)
+        pulled.current = true // a new account has nothing saved yet
+        serverAt.current = null
         setAccount(a) // the sync effect then saves this device's progress to the new account
         toast(`Account created. Progress saves to @${a.username}.`)
       },
@@ -351,6 +373,8 @@ function useStore() {
       async logIn(username: string, password: string) {
         const a = await api.login(username, password)
         const saved = await api.getProgress(a.token)
+        pulled.current = true
+        serverAt.current = saved.updated_at
         if (saved.data && (saved.data as State).version === 1) setState(saved.data as State)
         setAccount(a)
         toast(`Signed in as @${a.username}`)
@@ -363,6 +387,12 @@ function useStore() {
           return null
         })
         setSyncedAt(null)
+        // Don't leave this account's journal and photos on the device for the next person.
+        pulled.current = false
+        serverAt.current = null
+        api.forgetPhotos()
+        localStorage.removeItem(KEY)
+        setState(seedState())
       },
     }),
     [toast, setAccount],

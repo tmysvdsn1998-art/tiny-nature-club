@@ -66,7 +66,7 @@ def test_photo_upload_strips_and_serves(client, auth):
     h, _ = auth
     r = client.post("/api/photos", files={"file": ("p.jpg", jpeg(size=(2000, 1500)), "image/jpeg")}, headers=h)
     assert r.status_code == 201, r.text
-    img = Image.open(io.BytesIO(client.get(r.json()["url"]).content))
+    img = Image.open(io.BytesIO(client.get(r.json()["url"], headers=h).content))
     assert max(img.size) <= 1200
     assert client.post("/api/photos", files={"file": ("x.txt", b"not an image", "text/plain")}, headers=h).status_code == 415
 
@@ -108,3 +108,33 @@ def test_classify_with_model(client):
     sky = jpeg((120, 180, 235), (256, 256))
     r = client.post("/api/classify", files={"file": ("s.jpg", sky, "image/jpeg")}, data={"prompt": "Capture today's sky.", "category": "sky", "targets": ["a photo of the sky", "a photo of a clear blue sky"]}).json()
     assert r["mode"] == "model" and 0 <= r["score"] <= 1
+
+
+def test_photo_only_visible_to_owner(client, auth):
+    h, _ = auth
+    url = client.post("/api/photos", files={"file": ("p.jpg", jpeg(), "image/jpeg")}, headers=h).json()["url"]
+    assert client.get(url).status_code == 401
+    other = client.post("/api/auth/signup", json={"username": "someone_else", "password": "longenough1"}).json()["token"]
+    assert client.get(url, headers={"Authorization": f"Bearer {other}"}).status_code == 404
+    assert client.get(url, headers=h).status_code == 200
+
+
+def test_progress_refuses_stale_overwrite(client, auth):
+    h, _ = auth
+    first = client.put("/api/progress", json={"data": {"version": 1, "n": 1}}, headers=h).json()["updated_at"]
+    second = client.put("/api/progress", json={"data": {"version": 1, "n": 2}, "base_updated_at": first}, headers=h)
+    assert second.status_code == 200
+    # A device still holding the first version must not overwrite the second.
+    stale = client.put("/api/progress", json={"data": {"version": 1, "n": 0}, "base_updated_at": first}, headers=h)
+    assert stale.status_code == 409
+    assert client.get("/api/progress", headers=h).json()["data"]["n"] == 2
+
+
+def test_paid_endpoints_are_rate_limited(client):
+    from app import ratelimit
+
+    ratelimit.reset()
+    params = {"lat": 51.5, "lng": -0.12, "max_m": 1000, "max_min": 15}
+    codes = [client.get("/api/places/nearby", params=params).status_code for _ in range(21)]
+    assert codes[:20] == [200] * 20 and codes[20] == 429
+    ratelimit.reset()

@@ -8,11 +8,12 @@ import logging
 import threading
 from typing import Literal
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel
 
 from . import settings
+from .ratelimit import rate_limit
 
 log = logging.getLogger("tnc.classify")
 router = APIRouter(prefix="/api", tags=["classify"])
@@ -98,6 +99,8 @@ class _Clip:
     def _texts(self, texts: list[str]):
         import torch
 
+        if len(self._text_cache) > 512:  # prompts come from clients, so keep the cache bounded
+            self._text_cache.clear()
         missing = [t for t in texts if t not in self._text_cache]
         if missing:
             with torch.no_grad():
@@ -140,7 +143,7 @@ MESSAGES = {
 }
 
 
-@router.post("/classify", response_model=ClassifyOut)
+@router.post("/classify", response_model=ClassifyOut, dependencies=[Depends(rate_limit("classify", 20))])
 async def classify(
     file: UploadFile = File(...),
     prompt: str = Form(..., max_length=200),

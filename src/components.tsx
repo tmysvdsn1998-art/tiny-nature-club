@@ -1,9 +1,9 @@
-import { useMemo, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ChevronLeft, CloudSun, Footprints, MapPin, PawPrint, TreePine, Users, X } from 'lucide-react'
 import type { CategoryId, Friend, Season } from './types'
 import { Animal, IsoTile, PixelTree } from './sprites'
 import { back } from './router'
-import { apiUrl } from './api'
+import { apiUrl, isPrivatePhoto, privatePhotoUrl } from './api'
 import type { AnimalKind } from './types'
 
 export function ScreenHeader({ title, onBack, onClose, right }: { title: string; onBack?: boolean | (() => void); onClose?: () => void; right?: ReactNode }) {
@@ -78,11 +78,26 @@ export const SectionLabel = ({ children, right }: { children: ReactNode; right?:
 
 export const Tag = ({ children, tone = 'grey' }: { children: ReactNode; tone?: 'grey' | 'yellow' }) => <span className={`tag tag-${tone}`}>{children}</span>
 
+/** An <img> that can also show the user's private uploaded photos. */
+export function PhotoImg({ src, alt = '' }: { src: string; alt?: string }) {
+  const [url, setUrl] = useState<string | null>(isPrivatePhoto(src) ? null : apiUrl(src))
+  useEffect(() => {
+    if (!isPrivatePhoto(src)) return setUrl(apiUrl(src))
+    let live = true
+    setUrl(null)
+    privatePhotoUrl(src).then((u) => live && setUrl(u), () => undefined)
+    return () => {
+      live = false
+    }
+  }, [src])
+  return url ? <img src={url} alt={alt} /> : <div className="photo-loading" aria-label="Loading photo" />
+}
+
 export function PhotoFrame({ src, label, children, onClick, ratio = '4 / 5' }: { src?: string; label?: string; children?: ReactNode; onClick?: () => void; ratio?: string }) {
   return (
     <div className={`photo-frame ${onClick ? 'clickable' : ''}`} onClick={onClick} style={{ aspectRatio: ratio }}>
       <div className="photo-inner">
-        {src ? <img src={apiUrl(src)} alt="" /> : children}
+        {src ? <PhotoImg src={src} /> : children}
         {label && (
           <div className="photo-label">
             <Tag tone="yellow">{label}</Tag>

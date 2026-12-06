@@ -128,7 +128,9 @@ export function Today() {
                 </span>
                 <span className="muted small">left of 24h</span>
               </div>
-              {quest.destination ? (
+              {quest.destination?.demo ? (
+                <p className="small muted">This is a demo spot, so there are no walking directions. Any nearby outdoor place works.</p>
+              ) : quest.destination ? (
                 <a className="btn btn-secondary btn-full" href={quest.destination.directionsUrl} target="_blank" rel="noreferrer">
                   <Navigation size={14} />
                   <span>Walking directions</span>

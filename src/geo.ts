@@ -75,7 +75,7 @@ function localDemo(origin: LatLng, maxM: number, maxMin: number): PlannedSpot[] 
     return {
       destination: {
         name, type, lat, lng, distanceM: dist, walkMin: walkMinutes(dist), demo: true,
-        directionsUrl: `https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lng.toFixed(6)}&travelmode=walking`,
+        directionsUrl: '', // a made-up spot: never send someone navigating to it
       },
       prompt: prompt.replace('{name}', name),
       targets,

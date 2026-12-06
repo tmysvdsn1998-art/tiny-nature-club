@@ -83,14 +83,41 @@ export const login = async (username: string, password: string) => toAccount(awa
 export const logout = (token: string) => call<void>('/api/auth/logout', { method: 'POST', token }).catch(() => undefined)
 
 export const getProgress = (token: string) => call<{ data: unknown | null; updated_at: string | null }>('/api/progress', { token })
-export const putProgress = (token: string, data: unknown) =>
-  call<{ updated_at: string }>('/api/progress', { method: 'PUT', token, body: JSON.stringify({ data }), headers: { 'Content-Type': 'application/json' } })
+/** base = the updated_at this device last saw; the server refuses the save (409) if its copy is newer. */
+export const putProgress = (token: string, data: unknown, base: string | null) =>
+  call<{ updated_at: string }>('/api/progress', {
+    method: 'PUT',
+    token,
+    body: JSON.stringify({ data, base_updated_at: base }),
+    headers: { 'Content-Type': 'application/json' },
+  })
 
 export async function uploadPhoto(token: string, photo: string): Promise<string> {
   const fd = new FormData()
   fd.append('file', await toJpeg(photo), 'photo.jpg')
   const r = await call<{ url: string }>('/api/photos', { method: 'POST', token, body: fd, timeout: 20000 })
   return r.url
+}
+
+// Uploaded photos are private: the server only gives them to their owner, so an <img> can't
+// load them directly. Fetch with the login token and hand the <img> a local blob URL instead.
+export const isPrivatePhoto = (src: string) => src.startsWith('/api/photos/')
+const photoCache = new Map<string, Promise<string>>()
+export function privatePhotoUrl(src: string): Promise<string> {
+  let p = photoCache.get(src)
+  if (!p) {
+    const token = loadAccount()?.token
+    p = fetch(apiUrl(src), { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new ApiError(r.status, 'Photo unavailable'))))
+      .then((b) => URL.createObjectURL(b))
+    p.catch(() => photoCache.delete(src))
+    photoCache.set(src, p)
+  }
+  return p
+}
+export function forgetPhotos() {
+  photoCache.forEach((p) => p.then(URL.revokeObjectURL, () => undefined))
+  photoCache.clear()
 }
 
 // ---------- Places ----------

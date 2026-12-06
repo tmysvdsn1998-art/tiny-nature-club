@@ -98,5 +98,5 @@ To use a backend hosted elsewhere, build with `VITE_API_URL=https://your-api.exa
 
 ## Licences to check before launch
 
-- **MobileCLIP2 weights** are released by Apple under the Apple Machine Learning Research licence. Read it before any commercial use.
+- **MobileCLIP2 weights** are released by Apple under the Apple Machine Learning Research Model licence, which is for research use. Don't ship them in a product: set `CLIP_MODEL=off` or swap in a commercially licensed model first.
 - **Google Maps Platform terms** require keeping Google's attribution on the map (the app shows “Map © Google”). Check that a pixelated, restyled static map is acceptable for your use.

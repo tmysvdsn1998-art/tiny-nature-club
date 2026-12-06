@@ -8,11 +8,12 @@ import random
 from typing import Literal
 
 import httpx
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from pydantic import BaseModel
 
 from . import settings
+from .ratelimit import rate_limit
 
 router = APIRouter(prefix="/api", tags=["places"])
 
@@ -151,7 +152,7 @@ async def google_places(lat: float, lng: float, radius: float) -> list[Place]:
     return out
 
 
-@router.get("/places/nearby", response_model=NearbyOut)
+@router.get("/places/nearby", response_model=NearbyOut, dependencies=[Depends(rate_limit("places", 20))])
 async def nearby(
     lat: float = Query(ge=-90, le=90),
     lng: float = Query(ge=-180, le=180),
@@ -169,7 +170,7 @@ async def nearby(
     return NearbyOut(mode=mode, place=walkable[0] if walkable else None, alternatives=walkable[1:4], radius_m=round(radius))
 
 
-@router.get("/maps/static")
+@router.get("/maps/static", dependencies=[Depends(rate_limit("maps", 60))])
 async def static_map(
     lat: float = Query(ge=-90, le=90),
     lng: float = Query(ge=-180, le=180),

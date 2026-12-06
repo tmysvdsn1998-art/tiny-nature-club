@@ -68,7 +68,7 @@ export function Reflect() {
   const [demo, setDemo] = useState(false)
   const [camera, setCamera] = useState(false)
   const [journal, setJournal] = useState('')
-  const [shareJournal, setShareJournal] = useState(true)
+  const [shareJournal, setShareJournal] = useState(false) // journals stay private unless you choose to share
   const [minutes, setMinutes] = useState<number | undefined>(15)
   const [locMode, setLocMode] = useState<'none' | 'place'>(quest?.destination ? 'place' : 'none')
   const [place, setPlace] = useState(quest?.destination?.name.replace(/ \(demo\)$/, '') ?? '')
